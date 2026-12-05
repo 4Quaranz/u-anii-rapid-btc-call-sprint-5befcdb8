@@ -55,6 +55,10 @@ MAX_CHARS = 160
 # Every dollar figure the call asserts, in the order it appears.
 EXPECTED_FIGURES = [TARGET_LEVEL, REFERENCE_PRICE, BREAK_LEVEL, DEFENSE_LEVEL]
 
+# The entry is one fixed sentence; a dropped or added word would change
+# the call, so the word count is part of the gate, not just the length.
+EXPECTED_WORDS = 24
+
 
 def validate(text):
     """Return a list of gate failures; empty means the line is valid."""
@@ -65,6 +69,11 @@ def validate(text):
         failures.append("more than one line")
     if len(text) > MAX_CHARS:
         failures.append("over %d characters (%d)" % (MAX_CHARS, len(text)))
+    if len(text.split()) != EXPECTED_WORDS:
+        failures.append(
+            "word count %d does not match expected %d"
+            % (len(text.split()), EXPECTED_WORDS)
+        )
     try:
         text.encode("ascii")
     except UnicodeEncodeError:
