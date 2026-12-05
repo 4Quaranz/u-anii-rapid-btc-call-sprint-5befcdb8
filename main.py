@@ -27,16 +27,33 @@ the same line on every run.
 """
 
 import os
+import re
 import sys
+
+# Named levels behind the call, so the numbers in the text are checked
+# against one source of truth instead of living only inside the string.
+TARGET_LEVEL = 43000      # level the call says Bitcoin retests by Monday
+REFERENCE_PRICE = 44374   # Bitcoin price at build time (CoinGecko, 5 Dec 2026 ~09:13 WIB)
+BREAK_LEVEL = 46000       # level whose break flushed leveraged longs
+DEFENSE_LEVEL = 44000     # level with no bid stepping in to defend it
 
 # The one line. 145 characters, plain ASCII, single sentence, one line.
 CALL = (
-    "Bitcoin retests $43,000 by Monday: from $44,374, the break below "
-    "$46,000 flushed leveraged longs and no bid has stepped in to "
-    "defend $44,000 yet."
+    "Bitcoin retests $%s by Monday: from $%s, the break below "
+    "$%s flushed leveraged longs and no bid has stepped in to "
+    "defend $%s yet."
+    % (
+        format(TARGET_LEVEL, ",d"),
+        format(REFERENCE_PRICE, ",d"),
+        format(BREAK_LEVEL, ",d"),
+        format(DEFENSE_LEVEL, ",d"),
+    )
 )
 
 MAX_CHARS = 160
+
+# Every dollar figure the call asserts, in the order it appears.
+EXPECTED_FIGURES = [TARGET_LEVEL, REFERENCE_PRICE, BREAK_LEVEL, DEFENSE_LEVEL]
 
 
 def validate(text):
@@ -52,6 +69,20 @@ def validate(text):
         text.encode("ascii")
     except UnicodeEncodeError:
         failures.append("not plain ASCII")
+    # The call must name exactly the levels it is built on, in order:
+    # a typo that changed a price would otherwise slip through silently.
+    figures = [int(value.replace(",", "")) for value in re.findall(r"\$([\d,]+)", text)]
+    if figures != EXPECTED_FIGURES:
+        failures.append(
+            "price figures %s do not match expected levels %s"
+            % (figures, EXPECTED_FIGURES)
+        )
+    # The thesis only holds if the levels are ordered: the target sits
+    # below the build-time price, which sits below the broken level.
+    if not (TARGET_LEVEL < REFERENCE_PRICE < BREAK_LEVEL):
+        failures.append("levels out of order: target, reference and break levels inconsistent")
+    if not (TARGET_LEVEL < DEFENSE_LEVEL <= REFERENCE_PRICE):
+        failures.append("defense level must sit between target and reference price")
     return failures
 
 
