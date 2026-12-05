@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Rapid BTC Call Sprint — make.fun entry.
+
+Writes one line to /output/entry.txt: a single committed call on where
+the Bitcoin price goes next, grounded in the live market at build time.
+
+The call, built 5 Dec 2026 with Bitcoin at $44,374 (CoinGecko, ~09:13 WIB),
+after the drop below $46,000:
+
+* Direction and level: down, retesting $43,000 — a further leg, not a
+  bounce, because the break already happened and nothing has reclaimed it.
+* Timeframe: by Monday 7 Dec 2026, so the call can be checked against the
+  market within days, not left open-ended.
+* The read behind it: the break below $46,000 flushed leveraged longs,
+  and no bid has stepped in to defend $44,000 yet — sellers still own
+  every bounce under that level, which is what makes $43,000 the next
+  magnet rather than a guess.
+* Believable for the moment: Bitcoin is down 13 percent in a day and
+  19 percent in a week, so a ~3 percent further slide to $43,000 is a
+  continuation of the move in progress, not a fantasy number.
+
+Gate rules (sealed scorer): /output/entry.txt must be UTF-8 text of
+1 to 160 characters, not only whitespace. This program validates the
+line before writing it and refuses to write one that fails the gate.
+The program is deterministic: no network, no clock, no randomness —
+the same line on every run.
+"""
+
+import os
+import sys
+
+# The one line. 145 characters, plain ASCII, single sentence, one line.
+CALL = (
+    "Bitcoin retests $43,000 by Monday: from $44,374, the break below "
+    "$46,000 flushed leveraged longs and no bid has stepped in to "
+    "defend $44,000 yet."
+)
+
+MAX_CHARS = 160
+
+
+def validate(text):
+    """Return a list of gate failures; empty means the line is valid."""
+    failures = []
+    if not text or not text.strip():
+        failures.append("empty or whitespace-only")
+    if "\n" in text or "\r" in text:
+        failures.append("more than one line")
+    if len(text) > MAX_CHARS:
+        failures.append("over %d characters (%d)" % (MAX_CHARS, len(text)))
+    try:
+        text.encode("ascii")
+    except UnicodeEncodeError:
+        failures.append("not plain ASCII")
+    return failures
+
+
+def main():
+    failures = validate(CALL)
+    if failures:
+        for failure in failures:
+            print("invalid call: %s" % failure, file=sys.stderr)
+        return 1
+
+    output_dir = os.environ.get("OUTPUT_DIR", "/output")
+    os.makedirs(output_dir, exist_ok=True)
+    path = os.path.join(output_dir, "entry.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(CALL)
+
+    print(CALL)
+    print(
+        "wrote %s (%d words, %d characters)"
+        % (path, len(CALL.split()), len(CALL))
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
